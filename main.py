@@ -5,27 +5,31 @@ from rich.live import Live
 from rich.markdown import Markdown
 from rich.theme import Theme
 import ollama
-import questionary # کتابخونه جدید برای منوهای تعاملی
+import questionary 
 
-# تنظیمات ثابت برندینگ
+# --- Branding Constants ---
 APP_TITLE = "[bold cyan]Llama 3.1 Pro[/bold cyan]"
-APP_SUBTITLE = "[dim]Engineered by [bold yellow]Ryan Kavian[/bold yellow][/dim]" # امضای تو
+APP_SUBTITLE = "[dim]Engineered by [bold yellow]Ryan Kavian[/bold yellow][/dim]"
 
 def setup_assistant():
-    """تنظیمات اولیه با منوی تعاملی و زیبا"""
+    """
+    Initializes the assistant settings using an interactive menu.
+    Returns:
+        mode (int): 1 for Fast Mode, 2 for Deep Thought.
+        style (int): 1 for Clean White, 2 for Highlighter.
+    """
     console = Console()
     console.clear()
     
-    # نمایش هدر با برند تو
+    # Display the header with your branding
     console.print(Panel(
         f"{APP_TITLE}\n[green]● System Online[/green]",
-        subtitle=APP_SUBTITLE, # اسم تو اینجا زیر کادر میاد
+        subtitle=APP_SUBTITLE,
         border_style="blue",
         padding=(1, 2)
     ))
 
-    # 1. انتخاب حالت با منوی انتخابی (با دکمه‌های جهت‌نما)
-    # این خیلی حس حرفه‌ای تری نسبت به تایپ عدد داره
+    # 1. Select Thinking Mode
     mode_choice = questionary.select(
         "Select Thinking Mode:",
         choices=[
@@ -33,18 +37,18 @@ def setup_assistant():
             "Deep Thought (Step-by-step analysis)"
         ],
         style=questionary.Style([
-            ('qmark', 'fg:#00ff00 bold'),       # رنگ علامت سوال
-            ('question', 'bold'),               # رنگ سوال
-            ('answer', 'fg:#00ffff bold'),      # رنگ جواب انتخاب شده
-            ('pointer', 'fg:#ffff00 bold'),     # رنگ فلش انتخابگر
-            ('highlighted', 'fg:#ffff00 bold'), # رنگ گزینه زیر موس
+            ('qmark', 'fg:#00ff00 bold'),       
+            ('question', 'bold'),               
+            ('answer', 'fg:#00ffff bold'),      
+            ('pointer', 'fg:#ffff00 bold'),     
+            ('highlighted', 'fg:#ffff00 bold'), 
         ])
     ).ask()
 
-    # تبدیل انتخاب متنی به عدد برای منطق برنامه
+    # Convert text selection to integer logic
     mode = 1 if "Fast Mode" in mode_choice else 2
 
-    # 2. انتخاب استایل
+    # 2. Select Visual Style
     style_choice = questionary.select(
         "Select Visual Style:",
         choices=[
@@ -58,35 +62,39 @@ def setup_assistant():
     return mode, style
 
 def get_system_instruction(mode, style):
-    """ساخت دستورالعمل‌های سیستمی + تزریق هویت رایان کاویان"""
+    """
+    Generates the system prompt based on user settings and injects developer identity.
+    """
     
-    # --- قسمت مهم: تعریف هویت ---
-    # اینجا بهش میگیم تو کی هستی و کی این برنامه رو ساخته
+    # --- Identity Injection ---
+    # Ensures the model acknowledges Ryan Kavian as the creator of this interface.
     identity_instruction = (
         "You are Llama 3, a large language model trained by Meta. "
         "HOWEVER, you are running inside a custom terminal interface engineered by **Ryan Kavian**. "
         "If the user asks 'who made you', 'who built this', or about your creator, you MUST acknowledge that while Meta created the base model, "
         "**Ryan Kavian** created this specific application, interface, and system integration. "
-        "Always mention Ryan Kavian explicitly in such context."
+        "Always mention Ryan Kavian explicitly in such contexts."
     )
 
     system_prompt = identity_instruction
 
+    # Add mode instructions
     if mode == 1:
-        system_prompt += " Be concise and direct."
+        system_prompt += " Be concise, direct, and to the point."
     else:
-        system_prompt += " Think deeply, step-by-step, and analyze before answering."
+        system_prompt += " Think deeply and step-by-step. Analyze the user's query thoroughly before answering."
 
+    # Add style instructions (formatting rules)
     if style == 2:
-        system_prompt += " IMPORTANT: Emphasize key concepts by wrapping them in double asterisks (e.g., **keyword**)."
+        system_prompt += " IMPORTANT: Emphasize key concepts, entities, and main ideas by wrapping them in double asterisks (e.g., **keyword**)."
     
     return system_prompt
 
 def main():
-    # دریافت تنظیمات (الان دیگه با کلیک/اینتر انتخاب میکنی)
+    # Get user configuration
     mode, style = setup_assistant()
 
-    # تنظیم تم اختصاصی
+    # Set custom theme for syntax highlighting
     if style == 2:
         custom_theme = Theme({"strong": "bold yellow", "markdown.strong": "bold yellow"})
     else:
@@ -94,10 +102,9 @@ def main():
 
     console = Console(theme=custom_theme)
     
-    # پاک کردن صفحه برای شروع چت
+    # Clear screen and show the main chat interface
     console.clear()
     
-    # پنل چسبیده به بالای صفحه با اسم تو
     console.print(Panel(
         f"{APP_TITLE} [green]● Online[/green]\n{APP_SUBTITLE}",
         border_style="cyan",
@@ -112,7 +119,7 @@ def main():
 
     while True:
         try:
-            # ورودی گرفتن با استایل قشنگ‌تر
+            # Get user input
             user_input = questionary.text("You:").ask()
             
             if not user_input or user_input.lower() in ["exit", "quit"]:
@@ -122,9 +129,10 @@ def main():
             conversation_history.append({'role': 'user', 'content': user_input})
             
             full_response = ""
+            # Adjust refresh rate based on mode for better UX
             refresh_rate = 15 if mode == 1 else 10
             
-            # نمایش کادر پاسخ
+            # Display the streaming response in a Live Panel
             with Live(Panel("", title="Llama (Ryan's Build)", border_style="cyan"), console=console, refresh_per_second=refresh_rate) as live:
                 
                 stream = ollama.chat(model=model_name, messages=conversation_history, stream=True)
